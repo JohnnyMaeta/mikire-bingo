@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#8a5a2b">
+<title>見切れ写真ビンゴ2026 チェッカー</title>
+<style>
+:root{--brown:#8a5a2b;--gold:#c9962e;--bg:#fbf6ec;--ink:#2b2118;--hit:#1e8e3e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"Hiragino Sans","Yu Gothic",sans-serif;background:var(--bg);color:var(--ink);padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--brown);color:#fff;padding:10px 12px;position:sticky;top:0;z-index:5}
+h1{margin:0 0 8px;font-size:20px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{flex:1 1 0;min-width:44px;min-height:48px;font-size:22px;font-weight:700;border:2px solid #fff;background:transparent;color:#fff;border-radius:10px}
+.tab.on{background:#fff;color:var(--brown)}
+.tab .n{display:block;font-size:12px;font-weight:400}
+.bar{display:flex;gap:8px;align-items:center;padding:10px 12px;flex-wrap:wrap}
+.stat{font-size:20px;font-weight:700;flex:1 1 140px}
+.stat b{color:var(--hit);font-size:26px}
+button.b{min-height:48px;padding:0 14px;font-size:18px;font-weight:700;border-radius:10px;border:2px solid var(--brown);background:#fff;color:var(--brown)}
+.wrap{overflow:auto;padding:0 8px 24px}
+.grid{display:grid;gap:4px;width:calc(var(--cols,7)/7*100%);min-width:100%;grid-template-columns:repeat(7,1fr);margin:0 auto}
+.grid.big{width:210%}
+.grid.huge{width:330%}
+.cell{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:6px;overflow:hidden;background:#ddd}
+.cell img{width:100%;height:100%;object-fit:cover;display:block}
+.cell .m{position:absolute;inset:0;background:rgba(30,142,62,.55);display:none;align-items:center;justify-content:center;color:#fff;font-size:min(9vw,44px);font-weight:900;text-shadow:0 1px 4px #000}
+.cell.on .m{display:flex}
+.cell.free{outline:3px solid var(--gold);outline-offset:-3px}
+.cell.line{outline:4px solid #e53935;outline-offset:-4px}
+.hint{padding:0 12px 10px;font-size:15px;color:#6b5a48}
+#v{position:fixed;inset:0;background:#000e;display:none;flex-direction:column;z-index:20;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#v.show{display:flex}
+#vt{display:flex;justify-content:space-between;align-items:center;color:#fff;padding:8px 14px;font-size:18px}
+#vimgw{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:pan-x pan-y pinch-zoom;overflow:auto;position:relative}
+#vimg{width:min(100vw,calc(100vh - 220px));height:min(100vw,calc(100vh - 220px));object-fit:contain;border-radius:8px;transition:transform .15s}
+#vimg.on{outline:6px solid var(--hit)}
+#vm{position:absolute;pointer-events:none;color:#fff;font-size:30px;font-weight:900;background:var(--hit);padding:6px 18px;border-radius:30px;top:10px;display:none}
+#vm.on{display:block}
+#vb{display:flex;gap:8px;padding:10px}
+#vb button{flex:1;min-height:64px;font-size:22px;font-weight:800;border-radius:14px;border:0}
+#vget{background:var(--hit);color:#fff;flex:2!important}
+#vget.on{background:#fff;color:#b00020}
+#vprev,#vnext,#vclose{background:#fff;color:#222}
+</style>
+</head>
+<body>
+<header>
+  <h1>📷 見切れ写真ビンゴ2026</h1>
+  <div class="tabs" id="tabs"></div>
+</header>
+<div class="bar">
+  <div class="stat"><b id="cnt">0</b> / 49 枚　ビンゴ <b id="bg">0</b> ライン</div>
+  <button class="b" id="zoom">🔍 大きく：ふつう</button>
+  <button class="b" id="reset">リセット</button>
+</div>
+<div class="hint">写真をタップすると大きく表示。「ゲット！」を押すとチェックされます。真ん中（スペースマウンテン）は最初からゲット済みです。</div>
+<div class="wrap"><div class="grid" id="grid"></div></div>
+
+<div id="v">
+  <div id="vt"><span id="vtitle"></span><span id="vpos"></span></div>
+  <div id="vimgw"><img id="vimg" alt=""><div id="vm">✔ ゲット済み</div></div>
+  <div id="vb">
+    <button id="vprev">◀ 前</button>
+    <button id="vget">ゲット！</button>
+    <button id="vnext">次 ▶</button>
+    <button id="vclose">✕</button>
+  </div>
+</div>
+
+<script>
+const KEY='mikire-bingo-2026-v1';
+let st=JSON.parse(localStorage.getItem(KEY)||'{}');
+st.card=st.card||1; st.marks=st.marks||{}; st.zoom=st.zoom||0;
+const save=()=>localStorage.setItem(KEY,JSON.stringify(st));
+const FREE=24;
+const marks=()=>{const m=st.marks[st.card]||(st.marks[st.card]=[]);if(!m.includes(FREE))m.push(FREE);return m};
+const $=id=>document.getElementById(id);
+const lines=[];
+for(let i=0;i<7;i++){lines.push([...Array(7)].map((_,j)=>i*7+j));lines.push([...Array(7)].map((_,j)=>j*7+i))}
+lines.push([...Array(7)].map((_,j)=>j*8));lines.push([...Array(7)].map((_,j)=>(j+1)*6));
+function bingoSet(){const m=new Set(marks());let n=0;const hot=new Set();
+  for(const l of lines)if(l.every(x=>m.has(x))){n++;l.forEach(x=>hot.add(x))}
+  return {n,hot}}
+function renderTabs(){$('tabs').innerHTML=[1,2,3,4,5,6,7,8].map(k=>{
+  const c=(st.marks[k]||[]).filter(x=>x!==FREE).length;
+  return `<button class="tab ${k===st.card?'on':''}" data-k="${k}">${k}<span class="n">${c}枚</span></button>`}).join('')}
+function render(){
+  renderTabs();
+  const m=new Set(marks()),{n,hot}=bingoSet();
+  $('cnt').textContent=m.size;$('bg').textContent=n;
+  const g=$('grid');g.className='grid'+(st.zoom==1?' big':st.zoom==2?' huge':'');
+  g.innerHTML=[...Array(49)].map((_,i)=>`<button class="cell ${m.has(i)?'on':''} ${i===FREE?'free':''} ${hot.has(i)?'line':''}" data-i="${i}"><img loading="lazy" src="img/c${st.card}_${i}.jpg" alt="${i+1}番"><div class="m">✔</div></button>`).join('');
+  $('zoom').textContent='🔍 大きく：'+['ふつう','大','特大'][st.zoom];
+  save();
+}
+$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(b){st.card=+b.dataset.k;render();window.scrollTo(0,0)}};
+$('grid').onclick=e=>{const b=e.target.closest('.cell');if(b)openV(+b.dataset.i)};
+$('zoom').onclick=()=>{st.zoom=(st.zoom+1)%3;render()};
+$('reset').onclick=()=>{if(confirm(st.card+'番のカードのチェックを全部消しますか？')){st.marks[st.card]=[FREE];render()}};
+let cur=0;
+function showV(){
+  const m=marks().includes(cur);
+  const r=Math.floor(cur/7)+1,c=cur%7+1;
+  $('vimg').src=`img/c${st.card}_${cur}.jpg`;
+  $('vimg').className=m?'on':'';$('vm').className=m?'on':'';
+  $('vtitle').textContent=`カード${st.card}　${r}行${c}列目`;
+  $('vpos').textContent=`${cur+1} / 49`;
+  $('vget').textContent=cur===FREE?'最初からゲット済み':m?'取り消す':'ゲット！';
+  $('vget').className=m?'on':'';
+}
+function openV(i){cur=i;$('v').classList.add('show');showV()}
+function toggle(){if(cur===FREE)return;const m=marks(),k=m.indexOf(cur);k<0?m.push(cur):m.splice(k,1);save();showV();render()}
+const go=d=>{cur=(cur+d+49)%49;showV()};
+$('vget').onclick=toggle;$('vprev').onclick=()=>go(-1);$('vnext').onclick=()=>go(1);
+$('vclose').onclick=()=>$('v').classList.remove('show');
+let sx=null;
+$('vimgw').addEventListener('touchstart',e=>{sx=e.touches.length===1?e.touches[0].clientX:null},{passive:true});
+$('vimgw').addEventListener('touchend',e=>{if(sx===null)return;const d=e.changedTouches[0].clientX-sx;if(Math.abs(d)>70)go(d<0?1:-1);sx=null});
+document.addEventListener('keydown',e=>{if(!$('v').classList.contains('show'))return;
+  if(e.key==='ArrowLeft')go(-1);if(e.key==='ArrowRight')go(1);if(e.key==='Escape')$('vclose').click();if(e.key===' '||e.key==='Enter'){e.preventDefault();toggle()}});
+render();
+</script>
+</body>
+</html>
